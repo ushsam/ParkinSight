@@ -9,7 +9,7 @@ Tests:
 4. Random-seed clustering stability
 
 Run from the project root:
-    python 08_single_multiview_clustering.py
+    python 06_single_multiview_clustering.py
 """
 
 from pathlib import Path
