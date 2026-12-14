@@ -1,71 +1,103 @@
-### PD Proteomics Clustering: Reproducing the Analysis
+# Predicting cognitive decline in Parkinson's disease from baseline data (PPMI)
 
-This workflow uses baseline CSF and plasma proteomic data from the **Parkinson's Progression Markers Initiative (PPMI)** to identify exploratory molecular subgroups among participants with Parkinson's disease.
+## Objective
+Predict each Parkinson's disease (PD) participant's annual rate of change in Montreal
+Cognitive Assessment (MoCA) score from information available at the baseline visit, and
+test whether **CSF alpha-synuclein** and a **PD polygenic risk score (PRS)** add predictive
+value beyond demographic and clinical predictors.
 
-#### 1. Obtain PPMI Data
+**Outcome (`moca_slope_5y`):** each participant's ordinary least-squares slope of the
+education-adjusted MoCA score on actual years since baseline, using assessments within
+0–5.25 years (at least 3 assessments at 3 distinct times spanning at least 2 years).
+Units: MoCA points/year; negative values indicate decline.
 
-PPMI data are not included in this repository. Researchers must:
+## Cohorts
+- **Cohort A (clinical):** clinically diagnosed PD participants (PPMI `COHORT = 1`) with an
+  eligible MoCA slope. Predictors: 18 baseline clinical and demographic variables
+  (including baseline cognition, motor and non-motor scales, LRRK2/GBA carrier status).
+- **Cohort B (matched biomarker):** the subset of Cohort A with baseline CSF alpha-synuclein
+  (ELISA), the META5 PD polygenic risk score and genetic principal components. Five nested
+  feature sets are compared on identical participants and cross-validation folds:
+  M0 clinical + ancestry PCs 1–5 + CSF haemoglobin flag; M1 + log alpha-synuclein;
+  M2 + PRS; M3 + both; M4 + APOE ε4 and CSF seed-amplification (SAA) status.
 
-1. Visit the [PPMI website](https://www.ppmi-info.org/).
-2. Register for an account.
-3. Request access to the research datasets through the PPMI Data and Biospecimen portal.
-4. Complete any required data-use agreements and access procedures.
-5. Download the relevant clinical and proteomic datasets.
+## Required data (not included)
+Data are from the Parkinson's Progression Markers Initiative (PPMI) and are **not
+redistributed here**. Download the following files from the PPMI database
+(LONI Image and Data Archive) and place them in one folder:
 
-Access approval may be required before downloading research data.
-
-#### 2. Required Input Files
-
-The following datasets are required:
-
-| File | Purpose |
+| Expected filename | Content |
 |---|---|
-| `PPMI_Curated_Data_Cut_Public_20260810.xlsx` | Clinical and demographic data, including baseline characteristics and longitudinal MoCA measurements. |
-| `ppmi_project_9000_csf.xlsx` | CSF baseline proteomic measurements. |
-| `ppmi_project_9000_plasma.xlsx` | Plasma baseline proteomic measurements. |
+| `PPMI_Curated_Data_Cut_Public_20260810.xlsx` | Curated data cut (participant-visit data + data dictionary) |
+| `ppmi_project_9000_csf.xlsx` | Project 9000 CSF Olink proteomics (inventory only) |
+| `ppmi_project_9000_plasma.xlsx` | Project 9000 plasma Olink proteomics (inventory only) |
+| `iu_genetic_consensus_20251025_14Dec2026.csv` | IU genetic consensus variant calls |
+| `PPMI_Project_9001_20250624_14Dec2026.csv` | Project 9001 polygenic risk scores and genetic PCs |
+| `Participant_Status_14Dec2026.csv` | Participant enrolment status |
 
-The filenames above correspond to the versions used in this analysis. PPMI may update its datasets, so newer downloads may require adjustments to the preprocessing workflow.
-
-#### 3. Data Organization
-
-After downloading the datasets, place them in the following directory structure:
-
-```text
-ParkinSight/
-└── Datasets/
-    └── Raw/
-        ├── PPMI_Curated_Data_Cut_Public_20260810.xlsx
-        ├── ppmi_project_9000_csf.xlsx
-        └── ppmi_project_9000_plasma.xlsx
+Dates in the filenames identify the PPMI data release / download version used. Other
+releases may differ in content and give different results. To check that your files are
+the versions used here:
+```bash
+cd /path/to/PPMI/downloads && sha256sum -c /path/to/this/repo/input_files.sha256
 ```
 
-Do not upload restricted or participant-level PPMI data to a public repository.
+**Obtaining access:** apply at https://www.ppmi-info.org/access-data-specimens/download-data,
+accept the PPMI Data Use Agreement, and download the files from the PPMI section of the
+LONI Image and Data Archive (https://ida.loni.usc.edu).
 
-#### 4. Reproduce the Analysis
+## Installation
+```bash
+conda env create -p ./env -f environment.yml
+conda activate ./env
+```
 
-1. Set up the Python environment and install the required dependencies.
-2. Run the cohort selection and proteomic preprocessing scripts.
-3. Generate the CSF and plasma feature matrices.
-4. Run SparsePCA and K-means clustering.
-5. Run cluster validation and cross-modality comparisons.
-6. Run clinical and biomarker characterization.
-7. Generate the longitudinal MoCA dataset.
+## Configuration
+- **Input folder:** set `paths.raw_data_dir` in `config.yaml`, or
+  `export PPMI_RAW_DIR=/path/to/PPMI/downloads`
+- **Output folder:** by default outputs are written inside this repository (`data/`,
+  `results/`, `figures/`, all git-ignored). To write them elsewhere:
+  `export MOCA_OUTPUT_DIR=/path/to/outputs`
+- **CPU use:** `compute.max_cpu_workers` in `config.yaml` (default 32 parallel workers,
+  one numerical-library thread each, set by `run_all.sh`).
+- **Random seed:** `reproducibility.random_seed` (42) is used for fold assignment, inner
+  cross-validation, random forests, permutation importance and the bootstrap.
 
-The selected clustering configurations were:
+## Workflow
+| Script | Purpose |
+|---|---|
+| `01_inventory.py` | Read all files, check linkage keys and duplicates, cache as Parquet |
+| `02_assign_cv_folds.py` | Assign participants to outer cross-validation folds (5 repeats × 5 folds), before any outcome analysis |
+| `03_eda.py` | Focused exploratory analysis: cohorts, MoCA follow-up, slope reliability, biomarker availability |
+| `04_prepare_cohorts.py` | Compute MoCA slopes, define Cohorts A and B, build baseline features |
+| `05_train_evaluate.py` | Repeated nested cross-validation of mean-only, Ridge and random-forest models; bootstrap comparisons; coefficients; permutation importance |
+| `06_sensitivity_and_figures.py` | Sensitivity analyses (baseline-MoCA coupling, stricter eligibility, haemoglobin and ancestry restrictions) and summary figure |
+| `modeling_utils.py`, `project_config.py` | Shared modelling functions and configuration loading |
 
-| Modality | SparsePCA components | Clusters | Random seed |
-|---|---:|---:|---:|
-| CSF | 5 | 4 | 42 |
-| Plasma | 3 | 4 | 42 |
+All imputation, scaling, encoding and hyperparameter tuning are fitted inside training
+folds only. The cross-validation folds are regenerated deterministically from the input
+data and seed, so no split file is distributed.
 
-Run the scripts from the project root directory to preserve the expected relative file paths.
+## Reproducing the analysis
+```bash
+conda activate ./env
+export PPMI_RAW_DIR=/path/to/PPMI/downloads
+export MOCA_OUTPUT_DIR=/path/to/outputs     # optional
+bash run_all.sh
+```
+`run_all.sh` runs the six scripts in order (about 10 minutes with 32 CPU cores).
 
-#### 5. Reproducibility Notes
+## Generated outputs (local only)
+- `data/interim/`, `data/processed/` — cached input tables, fold assignments and the
+  analysis dataset (**participant-level**)
+- `results/predictions/`, `results/models/` — out-of-fold predictions and per-fold model
+  settings (**participant-level** / detailed)
+- `results/tables/` — inventory, EDA, cohort, performance, biomarker-increment,
+  coefficient, importance and sensitivity tables
+- `figures/` — EDA figures and `final_figure_performance_increments.pdf/.png`
 
-- CSF and plasma are processed and clustered independently.
-- Clinical variables are used for post-clustering characterization, not as clustering inputs.
-- t-SNE is used for visualization only.
-- The longitudinal MoCA dataset combines participants with either CSF or plasma cluster assignments.
-- Results may differ if newer PPMI data releases, different preprocessing settings, or different software versions are used.
-
-For questions about PPMI data access, refer to the [official PPMI website](https://www.ppmi-info.org/).
+## Data-access and sharing restrictions
+PPMI data are available only to approved users under the PPMI Data Use Agreement. Do not
+commit or share raw data, processed data, participant identifiers, fold assignments,
+predictions or other participant-level outputs. Check PPMI publication and data-sharing
+policies before sharing any derived results.

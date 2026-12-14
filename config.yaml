@@ -1,0 +1,50 @@
+# Analysis configuration.
+# raw_data_dir: folder holding the six PPMI input files (relative to this folder, or absolute);
+#               can be overridden with:  export PPMI_RAW_DIR=/path/to/PPMI/downloads
+# Output paths are relative to this folder, or to $MOCA_OUTPUT_DIR if that variable is set.
+
+project:
+  name: MOCAproj
+
+paths:
+  raw_data_dir: data/raw          # folder holding the six PPMI files (or use PPMI_RAW_DIR)
+  interim_dir: data/interim
+  processed_dir: data/processed
+  tables_dir: results/tables
+  predictions_dir: results/predictions
+  models_dir: results/models
+  logs_dir: results/logs
+  figures_dir: figures
+
+input_files:
+  curated_data_cut: PPMI_Curated_Data_Cut_Public_20260810.xlsx
+  csf_olink_project_9000: ppmi_project_9000_csf.xlsx
+  plasma_olink_project_9000: ppmi_project_9000_plasma.xlsx
+  genetic_consensus: iu_genetic_consensus_20251025_14Dec2026.csv
+  prs_pcs_project_9001: PPMI_Project_9001_20250624_14Dec2026.csv
+  participant_status: Participant_Status_14Dec2026.csv
+
+reproducibility:
+  random_seed: 42                 # outer-fold assignment, inner CV, random forest, bootstrap
+
+compute:
+  max_cpu_workers: 32             # joblib workers over outer folds; 1 BLAS thread each
+  threads_per_worker: 1
+  use_gpu: false
+
+scientific:
+  study_population: "COHORT == 1 (PD)"
+  prediction_time_origin: "BL"
+  slope_window_years: 5.0
+  slope_window_tolerance_years: 0.25
+  slope_includes_baseline: true
+  min_moca_observations: 3
+  min_followup_span_years: 2.0
+  clinical_predictors: [age_at_visit, SEX, EDUCYRS, moca, SDMTOTAL, DVT_TOTAL_RECALL, updrs2_score,
+                        updrs3_score, pigd, duration_yrs, PDTRTMNT, upsit, rem, scopa, gds, ess,
+                        LRRK2_carrier, GBA_carrier]
+  adjustment_covariates_matched: [Genetic_PRS_PC1, Genetic_PRS_PC2, Genetic_PRS_PC3, Genetic_PRS_PC4,
+                                  Genetic_PRS_PC5, hemohi]
+  alpha_synuclein_feature: log_asyn
+  prs_feature: META5_proxy_PGS
+  extended_features: [APOE_e4, saa_status]

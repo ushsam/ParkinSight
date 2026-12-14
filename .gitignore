@@ -1,18 +1,26 @@
-# Python virtual environment
-.venv/
-
-# Python cache
+# Restricted PPMI data and every generated output: never commit
+data/
+results/
+figures/
+env/
+*.xlsx
+*.xls
+*.csv
+*.parquet
+*.pkl
+*.joblib
+*.png
+*.pdf
+*.log
+# Python / editor / OS files
 __pycache__/
 *.py[cod]
-
-# Jupyter
 .ipynb_checkpoints/
-
-# Datasets - exclude all raw and processed data
-Datasets/
-
-# Generated results
-Results/
-
-# OS files
+.vscode/
+.idea/
+.claude/
 .DS_Store
+# Credentials
+.env
+*.key
+*.pem
